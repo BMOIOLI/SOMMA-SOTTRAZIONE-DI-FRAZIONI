@@ -1,0 +1,371 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { CheckCircle2, XCircle, RefreshCw, HelpCircle, Trophy, RotateCcw, Scissors, ArrowRight } from 'lucide-react';
+
+const App = () => {
+  const [problem, setProblem] = useState(null);
+  const [step, setStep] = useState(1);
+  const [inputs, setInputs] = useState({
+    lcm: '',
+    num1: '',
+    num2: '',
+    finalNum: '',
+    finalDen: '',
+    simpNum: '',
+    simpDen: ''
+  });
+  const [feedback, setFeedback] = useState({
+    lcm: null,
+    num1: null,
+    num2: null,
+    final: null,
+    simp: null
+  });
+  const [score, setScore] = useState(0);
+  const [showExplanation, setShowExplanation] = useState(false);
+
+  // Funzioni matematiche
+  const gcd = (a, b) => (b === 0 ? Math.abs(a) : gcd(b, a % b));
+  const lcm = (a, b) => (a * b) / gcd(a, b);
+
+  const generateProblem = useCallback(() => {
+    const operators = ['+', '-'];
+    const op = operators[Math.floor(Math.random() * operators.length)];
+    
+    let d1 = Math.floor(Math.random() * 9) + 2;
+    let d2 = Math.floor(Math.random() * 9) + 2;
+    
+    // Evitiamo denominatori uguali per forzare l'uso del mcm
+    if (d1 === d2) {
+      d2 = d2 + (Math.random() > 0.5 ? 1 : -1);
+      if (d2 < 2) d2 = 5;
+    }
+    
+    const commonMultiple = lcm(d1, d2);
+    
+    let n1, n2;
+    if (op === '-') {
+      n1 = Math.floor(Math.random() * 10) + 5;
+      n2 = Math.floor(Math.random() * 4) + 1;
+      while ((n1 / d1) <= (n2 / d2)) {
+        n1++;
+      }
+    } else {
+      n1 = Math.floor(Math.random() * 8) + 1;
+      n2 = Math.floor(Math.random() * 8) + 1;
+    }
+
+    setProblem({ n1, d1, n2, d2, op, lcm: commonMultiple });
+    setStep(1);
+    setInputs({ lcm: '', num1: '', num2: '', finalNum: '', finalDen: '', simpNum: '', simpDen: '' });
+    setFeedback({ lcm: null, num1: null, num2: null, final: null, simp: null });
+    setShowExplanation(false);
+  }, []);
+
+  useEffect(() => {
+    generateProblem();
+  }, [generateProblem]);
+
+  const checkLcm = () => {
+    if (parseInt(inputs.lcm) === problem.lcm) {
+      setFeedback(prev => ({ ...prev, lcm: true }));
+      setTimeout(() => setStep(2), 600);
+    } else {
+      setFeedback(prev => ({ ...prev, lcm: false }));
+    }
+  };
+
+  const checkNumerators = () => {
+    const target1 = (problem.lcm / problem.d1) * problem.n1;
+    const target2 = (problem.lcm / problem.d2) * problem.n2;
+    const is1Correct = parseInt(inputs.num1) === target1;
+    const is2Correct = parseInt(inputs.num2) === target2;
+    
+    setFeedback(prev => ({ ...prev, num1: is1Correct, num2: is2Correct }));
+    
+    if (is1Correct && is2Correct) {
+      setTimeout(() => setStep(3), 600);
+    }
+  };
+
+  const checkFinal = () => {
+    const target1 = (problem.lcm / problem.d1) * problem.n1;
+    const target2 = (problem.lcm / problem.d2) * problem.n2;
+    const expectedNum = problem.op === '+' ? target1 + target2 : target1 - target2;
+    
+    const isNumCorrect = parseInt(inputs.finalNum) === expectedNum;
+    const isDenCorrect = parseInt(inputs.finalDen) === problem.lcm;
+
+    setFeedback(prev => ({ ...prev, final: isNumCorrect && isDenCorrect }));
+
+    if (isNumCorrect && isDenCorrect) {
+      const commonDivisor = gcd(expectedNum, problem.lcm);
+      if (commonDivisor > 1) {
+        setTimeout(() => setStep(4), 600);
+      } else {
+        setScore(s => s + 1);
+        setTimeout(() => setStep(5), 800);
+      }
+    }
+  };
+
+  const checkSimplification = () => {
+    const target1 = (problem.lcm / problem.d1) * problem.n1;
+    const target2 = (problem.lcm / problem.d2) * problem.n2;
+    const rawNum = problem.op === '+' ? target1 + target2 : target1 - target2;
+    const rawDen = problem.lcm;
+    const commonDivisor = gcd(rawNum, rawDen);
+    
+    const expectedSimpNum = rawNum / commonDivisor;
+    const expectedSimpDen = rawDen / commonDivisor;
+
+    const isNumCorrect = parseInt(inputs.simpNum) === expectedSimpNum;
+    const isDenCorrect = parseInt(inputs.simpDen) === expectedSimpDen;
+
+    setFeedback(prev => ({ ...prev, simp: isNumCorrect && isDenCorrect }));
+
+    if (isNumCorrect && isDenCorrect) {
+      setScore(s => s + 1);
+      setTimeout(() => setStep(5), 800);
+    }
+  };
+
+  if (!problem) return <div className="flex justify-center items-center h-screen font-sans">Caricamento...</div>;
+
+  return (
+    <div className="min-h-screen bg-slate-50 p-4 md:p-8 font-sans text-slate-800">
+      <div className="max-w-2xl mx-auto bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-100">
+        
+        {/* Header */}
+        <div className="bg-indigo-700 p-6 text-white flex justify-between items-center">
+          <div>
+            <h1 className="text-2xl font-bold">Mastro delle Frazioni</h1>
+            <p className="text-indigo-200 text-xs uppercase tracking-widest font-semibold">Tutor Interattivo</p>
+          </div>
+          <div className="flex items-center gap-4">
+            <button onClick={generateProblem} className="p-2 hover:bg-indigo-600 rounded-full transition-colors">
+              <RotateCcw size={20} />
+            </button>
+            <div className="flex items-center gap-2 bg-indigo-800/50 px-4 py-2 rounded-full border border-indigo-400/30 shadow-inner">
+              <Trophy size={18} className="text-yellow-400" />
+              <span className="font-bold text-lg">{score}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-8">
+          {/* Problema Originale */}
+          <div className="flex items-center justify-center gap-6 mb-12 py-8 bg-indigo-50/30 rounded-3xl border-2 border-dashed border-indigo-100">
+            <div className="flex flex-col items-center">
+              <span className="text-4xl font-black border-b-4 border-indigo-600 pb-1 px-3">{problem.n1}</span>
+              <span className="text-4xl font-black pt-1 px-3">{problem.d1}</span>
+            </div>
+            <span className="text-5xl font-bold text-indigo-600">{problem.op}</span>
+            <div className="flex flex-col items-center">
+              <span className="text-4xl font-black border-b-4 border-indigo-600 pb-1 px-3">{problem.n2}</span>
+              <span className="text-4xl font-black pt-1 px-3">{problem.d2}</span>
+            </div>
+          </div>
+
+          <div className="space-y-12">
+            {/* Step 1: MCM */}
+            <section className={step < 1 ? 'opacity-30' : 'opacity-100'}>
+              <div className="flex items-center gap-3 mb-4">
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold ${step > 1 ? 'bg-green-500 text-white' : 'bg-indigo-600 text-white shadow-lg shadow-indigo-200'}`}>
+                  {step > 1 ? <CheckCircle2 size={20} /> : '1'}
+                </div>
+                <h2 className="text-xl font-bold">Trova il minimo comune multiplo</h2>
+              </div>
+              {step === 1 && (
+                <div className="ml-12 flex gap-4 animate-in fade-in slide-in-from-left-4">
+                  <input 
+                    type="number" 
+                    value={inputs.lcm} 
+                    onChange={(e) => setInputs({...inputs, lcm: e.target.value})} 
+                    className={`w-28 p-4 text-center text-2xl font-bold border-2 rounded-2xl focus:outline-none focus:border-indigo-500 ${feedback.lcm === false ? 'border-red-300 bg-red-50' : 'border-slate-200'}`} 
+                    placeholder="m.c.m." 
+                  />
+                  <button onClick={checkLcm} className="bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-4 rounded-2xl font-bold transition-all active:scale-95 shadow-lg shadow-indigo-100">Verifica</button>
+                </div>
+              )}
+              {step > 1 && (
+                <div className="ml-12 p-3 bg-green-50 rounded-xl border border-green-100 text-green-700 font-bold inline-flex items-center gap-2">
+                   Il m.c.m. è {problem.lcm}
+                </div>
+              )}
+            </section>
+
+            {/* Step 2: Trasformazione */}
+            <section className={step < 2 ? 'opacity-20 pointer-events-none' : 'opacity-100'}>
+              <div className="flex items-center gap-3 mb-4">
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold ${step > 2 ? 'bg-green-500 text-white' : 'bg-indigo-600 text-white shadow-lg shadow-indigo-200'}`}>
+                  {step > 2 ? <CheckCircle2 size={20} /> : '2'}
+                </div>
+                <h2 className="text-xl font-bold">Trasforma le frazioni</h2>
+              </div>
+              {step === 2 && (
+                <div className="ml-12 space-y-6 animate-in fade-in slide-in-from-left-4 bg-slate-50 p-6 rounded-2xl border border-slate-100">
+                  <p className="text-slate-600 italic text-sm">Calcola i nuovi numeratori moltiplicando per il fattore di conversione:</p>
+                  <div className="flex items-center gap-10">
+                    <div className="flex flex-col items-center">
+                      <span className="text-xs font-bold text-slate-400 mb-1">({problem.lcm} ÷ {problem.d1}) × {problem.n1}</span>
+                      <input 
+                        type="number"
+                        value={inputs.num1} 
+                        onChange={e => setInputs({...inputs, num1: e.target.value})} 
+                        className={`w-20 p-3 text-center text-xl font-bold border-2 rounded-xl focus:outline-none ${feedback.num1 === false ? 'border-red-400' : 'border-indigo-200 bg-white'}`} 
+                      />
+                      <div className="w-full h-1 bg-slate-800 my-1 rounded-full"></div>
+                      <span className="font-bold text-lg">{problem.lcm}</span>
+                    </div>
+                    
+                    <span className="text-3xl font-bold text-indigo-400">{problem.op}</span>
+                    
+                    <div className="flex flex-col items-center">
+                      <span className="text-xs font-bold text-slate-400 mb-1">({problem.lcm} ÷ {problem.d2}) × {problem.n2}</span>
+                      <input 
+                        type="number"
+                        value={inputs.num2} 
+                        onChange={e => setInputs({...inputs, num2: e.target.value})} 
+                        className={`w-20 p-3 text-center text-xl font-bold border-2 rounded-xl focus:outline-none ${feedback.num2 === false ? 'border-red-400' : 'border-indigo-200 bg-white'}`} 
+                      />
+                      <div className="w-full h-1 bg-slate-800 my-1 rounded-full"></div>
+                      <span className="font-bold text-lg">{problem.lcm}</span>
+                    </div>
+                  </div>
+                  <button onClick={checkNumerators} className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-xl font-bold transition-all shadow-md">Conferma Numeratori</button>
+                </div>
+              )}
+              {step > 2 && (
+                <div className="ml-12 flex items-center gap-4 bg-indigo-50 p-4 rounded-2xl border border-indigo-100">
+                  <div className="flex flex-col items-center">
+                    <span className="text-2xl font-black text-indigo-700 border-b-2 border-indigo-700">{(problem.lcm / problem.d1) * problem.n1}</span>
+                    <span className="text-2xl font-black text-indigo-700">{problem.lcm}</span>
+                  </div>
+                  <span className="text-3xl font-bold text-indigo-400">{problem.op}</span>
+                  <div className="flex flex-col items-center">
+                    <span className="text-2xl font-black text-indigo-700 border-b-2 border-indigo-700">{(problem.lcm / problem.d2) * problem.n2}</span>
+                    <span className="text-2xl font-black text-indigo-700">{problem.lcm}</span>
+                  </div>
+                  <ArrowRight className="text-indigo-300 mx-2" />
+                  <span className="text-slate-400 italic">Ora hanno lo stesso denominatore!</span>
+                </div>
+              )}
+            </section>
+
+            {/* Step 3: Risultato */}
+            <section className={step < 3 ? 'opacity-20 pointer-events-none' : 'opacity-100'}>
+              <div className="flex items-center gap-3 mb-4">
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold ${step > 3 ? 'bg-green-500 text-white' : 'bg-indigo-600 text-white shadow-lg shadow-indigo-200'}`}>
+                  {step > 3 ? <CheckCircle2 size={20} /> : '3'}
+                </div>
+                <h2 className="text-xl font-bold text-slate-700">Esegui l'operazione finale</h2>
+              </div>
+              {step === 3 && (
+                <div className="ml-12 p-8 bg-white border-2 border-indigo-100 rounded-3xl shadow-xl animate-in zoom-in-95 duration-300">
+                  <div className="flex items-center justify-center gap-8 mb-8">
+                    {/* Visualizzazione operazione trasformata */}
+                    <div className="flex flex-col items-center opacity-60">
+                      <span className="text-2xl font-bold">{(problem.lcm / problem.d1) * problem.n1}</span>
+                      <div className="w-full h-0.5 bg-slate-400 my-1"></div>
+                      <span className="text-2xl font-bold">{problem.lcm}</span>
+                    </div>
+                    <span className="text-3xl font-bold text-indigo-300">{problem.op}</span>
+                    <div className="flex flex-col items-center opacity-60">
+                      <span className="text-2xl font-bold">{(problem.lcm / problem.d2) * problem.n2}</span>
+                      <div className="w-full h-0.5 bg-slate-400 my-1"></div>
+                      <span className="text-2xl font-bold">{problem.lcm}</span>
+                    </div>
+                    
+                    <span className="text-4xl font-light text-slate-300">=</span>
+                    
+                    {/* Input Risultato */}
+                    <div className="flex flex-col items-center">
+                      <input 
+                        type="number"
+                        value={inputs.finalNum} 
+                        onChange={e => setInputs({...inputs, finalNum: e.target.value})} 
+                        className={`w-24 p-3 text-center text-2xl font-black border-2 rounded-xl focus:outline-none ${feedback.final === false ? 'border-red-400' : 'border-indigo-500 shadow-lg shadow-indigo-50'}`} 
+                        placeholder="N" 
+                      />
+                      <div className="w-full h-1.5 bg-slate-800 my-2 rounded-full"></div>
+                      <input 
+                        type="number"
+                        value={inputs.finalDen} 
+                        onChange={e => setInputs({...inputs, finalDen: e.target.value})} 
+                        className={`w-24 p-3 text-center text-2xl font-black border-2 rounded-xl focus:outline-none ${feedback.final === false ? 'border-red-400' : 'border-indigo-500 shadow-lg shadow-indigo-50'}`} 
+                        placeholder="D" 
+                      />
+                    </div>
+                  </div>
+                  <button onClick={checkFinal} className="w-full bg-green-600 hover:bg-green-700 text-white py-4 rounded-2xl font-black text-xl shadow-lg transition-all active:scale-95">Verifica Risultato</button>
+                </div>
+              )}
+            </section>
+
+            {/* Step 4: Semplificazione */}
+            <section className={step < 4 ? 'hidden' : 'opacity-100'}>
+              <div className="flex items-center gap-3 mb-4">
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold ${step > 4 ? 'bg-green-500 text-white' : 'bg-orange-500 text-white shadow-lg shadow-orange-100'}`}>
+                  {step > 4 ? <CheckCircle2 size={20} /> : <Scissors size={20} />}
+                </div>
+                <h2 className="text-xl font-bold text-orange-700">Riduci ai minimi termini</h2>
+              </div>
+              {step === 4 && (
+                <div className="ml-12 p-6 bg-orange-50 border-2 border-orange-100 rounded-2xl animate-in zoom-in duration-300 text-center">
+                  <p className="text-orange-800 mb-6 font-medium italic">La frazione è semplificabile! Dividi numeratore e denominatore per il loro Massimo Comune Divisore.</p>
+                  <div className="flex items-center justify-center gap-6">
+                    <div className="flex flex-col items-center opacity-40">
+                      <span className="text-2xl font-bold border-b-2 border-slate-400">{inputs.finalNum}</span>
+                      <span className="text-2xl font-bold">{inputs.finalDen}</span>
+                    </div>
+                    <ArrowRight size={32} className="text-orange-300" />
+                    <div className="flex flex-col items-center">
+                      <input value={inputs.simpNum} onChange={e => setInputs({...inputs, simpNum: e.target.value})} className="w-20 p-3 text-center border-2 border-orange-300 rounded-xl text-2xl font-bold" placeholder="N" />
+                      <div className="w-full h-1 bg-orange-800 my-2 rounded-full"></div>
+                      <input value={inputs.simpDen} onChange={e => setInputs({...inputs, simpDen: e.target.value})} className="w-20 p-3 text-center border-2 border-orange-300 rounded-xl text-2xl font-bold" placeholder="D" />
+                    </div>
+                    <button onClick={checkSimplification} className="bg-orange-600 text-white px-8 py-5 rounded-xl font-black shadow-lg hover:bg-orange-700 transition-all">Semplifica</button>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* Step 5: Successo Finale */}
+            {step === 5 && (
+              <div className="bg-gradient-to-br from-green-500 to-emerald-600 p-10 rounded-3xl text-center text-white shadow-2xl animate-in zoom-in">
+                <Trophy size={64} className="mx-auto mb-6 text-yellow-300 drop-shadow-lg" />
+                <h2 className="text-4xl font-black mb-3">Eccellente!</h2>
+                <p className="text-green-50 mb-8 text-lg opacity-90">Hai trasformato le frazioni, calcolato il risultato e semplificato correttamente.</p>
+                <button onClick={generateProblem} className="bg-white text-green-700 px-12 py-5 rounded-2xl font-black text-xl flex items-center gap-3 mx-auto shadow-xl hover:scale-105 transition-transform active:scale-95">
+                  <RefreshCw size={24} /> Altro Esercizio
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Footer info */}
+        <div className="bg-slate-50 p-6 border-t flex justify-between items-center">
+           <button onClick={() => setShowExplanation(!showExplanation)} className="flex items-center gap-2 text-indigo-600 font-bold hover:underline">
+            <HelpCircle size={18} /> Come funziona la trasformazione?
+          </button>
+        </div>
+
+        {showExplanation && (
+          <div className="p-8 bg-indigo-700 text-white text-sm animate-in slide-in-from-bottom-6">
+            <h4 className="text-lg font-bold mb-3">Il segreto della trasformazione:</h4>
+            <p className="mb-2 leading-relaxed">Per ogni frazione:</p>
+            <ol className="list-decimal list-inside space-y-2 opacity-90">
+              <li>Dividi il nuovo denominatore (m.c.m.) per il denominatore originale.</li>
+              <li>Moltiplica il risultato per il numeratore originale.</li>
+              <li>Scrivi il nuovo numeratore sopra il m.c.m.</li>
+            </ol>
+            <p className="mt-4 p-3 bg-indigo-600 rounded-lg italic">"Quello che fai al denominatore, devi farlo anche al numeratore per mantenere la frazione equivalente!"</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default App;
